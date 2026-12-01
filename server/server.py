@@ -151,7 +151,20 @@ def jogarRodada(numero):
 def gerenciarPartida():
     esperarJogadores()
     print("Dois jogadores conectados: a partida vai começar")
-    jogarRodada(1)
+
+    vencedores = []
+    for numero in (1, 2):
+        if numero == 2:
+            time.sleep(PAUSA_ENTRE_RODADAS)
+        vencedor = jogarRodada(numero)
+        if vencedor is None:
+            print("Partida interrompida: um jogador saiu")
+            return
+        vencedores.append(vencedor)
+
+    vencedorPartida, vitorias = regras.vencedor_da_partida(vencedores)
+    enviarATodos({"tipo": "fim", "vencedor": vencedorPartida, "vitorias": vitorias})
+    print(f"Fim da partida: vencedor {vencedorPartida}, vitórias {vitorias}")
 
 if __name__ == "__main__":
     servidor = iniciarServidor()

@@ -24,7 +24,9 @@ for linha in arquivo:
     tipo = msg["tipo"]
     if tipo != "estado":
         print(tipo, {chave: valor for chave, valor in msg.items() if chave != "mapa"}, flush=True)
-        if tipo in ("fim_rodada", "fim"):
+        if tipo == "rodada":
+            primeiroEstado = True
+        if tipo == "fim":
             break
         continue
     if primeiroEstado:
