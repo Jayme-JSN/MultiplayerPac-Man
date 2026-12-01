@@ -74,7 +74,7 @@ class Conexao:
 def novo_ctx():
     return {"ip": "127.0.0.1", "nome": "", "campo": "ip", "erro": "", "meu_id": None,
             "mapa": None, "rodada_msg": None, "inicio_contagem": 0, "estado": None,
-            "fim_rodada_msg": None, "fim_msg": None, "pedi_revanche": False}
+            "fim_rodada_msg": None, "fim_msg": None}
 
 
 def main():
@@ -118,10 +118,6 @@ def main():
             elif atual == "jogo" and ev.key in TECLAS:
                 con.enviar({"tipo": "mover", "dir": TECLAS[ev.key]})
 
-            elif atual == "final" and ev.key == pygame.K_r and not ctx["pedi_revanche"]:
-                if con.enviar({"tipo": "revanche"}):
-                    ctx["pedi_revanche"] = True
-
             elif atual == "erro" and ev.key in (pygame.K_RETURN, pygame.K_ESCAPE):
                 con.fechar()
                 con = Conexao()
@@ -140,7 +136,7 @@ def main():
                     ctx["erro"], atual = "Sala cheia", "erro"
                 elif tipo == "rodada":
                     ctx.update(rodada_msg=msg, inicio_contagem=time.time(),
-                               estado=None, pedi_revanche=False)
+                               estado=None)
                     atual = "contagem"
                 elif tipo == "fim_rodada":
                     ctx["fim_rodada_msg"] = msg

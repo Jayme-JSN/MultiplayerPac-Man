@@ -206,10 +206,6 @@ def desenhar_final(tela, f, ctx):
         marca = " (você)" if jid == ctx["meu_id"] else ""
         texto(tela, f["m"], f"{nome}{marca}: {vit.get(jid, 0)} rodada(s)", BRANCO,
               centro=(LARGURA // 2, 320 + i * 55))
-    if ctx.get("pedi_revanche"):
-        texto(tela, f["m"], "Aguardando o outro jogador...", CINZA, centro=(LARGURA // 2, 500))
-    else:
-        texto(tela, f["m"], "R para revanche", AMARELO, centro=(LARGURA // 2, 500))
 
 
 def desenhar_erro(tela, f, ctx):
