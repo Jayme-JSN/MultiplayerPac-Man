@@ -3,6 +3,7 @@ import json
 import threading
 import os
 import regras
+import time
 
 PORTA = 5000
 HOST = "0.0.0.0"
@@ -83,7 +84,76 @@ def iniciarServidor():
     print(f"Servidor ouvindo na porta {PORTA}")
     return servidor
 
+def enviarATodos(msg):
+    with lock:
+        conexoes = [j["sock"] for j in jogadores.values()]
+    for sock in conexoes:
+        enviar(sock, msg)
+
+#devolve a ultima direção pedida por cada jogador desde o tick anterior, é a válida.
+def consumirDirecoes():
+    with lock:
+        direcoes = {idJogador: j["dir"] for idJogador, j in jogadores.items()}
+        #exemplo: {"J1": "UP", "J2": None}
+        for j in jogadores.values():
+            j["dir"] = None
+    return direcoes
+
+def esperarJogadores():
+    while True:
+        with lock:
+            prontos = len(jogadores) == 2 and all(j["nome"] for j in jogadores.values())
+        if prontos:
+            return
+        time.sleep(0.1)
+
+def jogarRodada(numero):
+    papeis = regras.papeis_da_rodada(numero)
+    with lock:
+        nomes = {idJogador: j["nome"] for idJogador, j in jogadores.items()}
+    print(f"Rodada {numero} começando: Pac-Man = {papeis['pacman']}, Fantasma = {papeis['fantasma']}")
+    enviarATodos({"tipo": "rodada", "rodada": numero, "papeis": papeis,
+                  "nomes": nomes, "contagem": CONTAGEM_REGRESSIVA})
+    time.sleep(CONTAGEM_REGRESSIVA)
+
+    estado = regras.novo_estado(MAPA)
+    consumirDirecoes()
+    proximoTick = time.monotonic()
+    while estado.resultado is None:
+        with lock:
+            alguemSaiu = len(jogadores) < 2
+        if alguemSaiu:
+            print("Um jogador saiu no meio da rodada")
+            return None
+
+        direcoes = consumirDirecoes()
+        estado = regras.aplicar_pedidos(estado,
+                                        direcoes.get(papeis["pacman"]),
+                                        direcoes.get(papeis["fantasma"]))
+        estado = regras.processar_tick(estado, MAPA,
+                                       passo_pacman=TICKS_POR_PASSO_PACMAN,
+                                       passo_fantasma=TICKS_POR_PASSO_FANTASMA,
+                                       limite_ticks=LIMITE_TICKS)
+        enviarATodos(regras.estado_para_mensagem(estado, DURACAO_RODADA, TICKS_POR_SEGUNDO))
+
+        proximoTick += DURACAO_TICK
+        espera = proximoTick - time.monotonic()
+        if espera > 0:
+            time.sleep(espera)
+
+    resultado = estado.resultado
+    vencedor = regras.vencedor_da_rodada(papeis, resultado)
+    enviarATodos({"tipo": "fim_rodada", "rodada": numero,
+                  "motivo": resultado.motivo, "vencedor_rodada": vencedor})
+    print(f"Rodada {numero} terminou: {resultado.motivo}, vencedor: {vencedor}")
+    return vencedor
+
+def gerenciarPartida():
+    esperarJogadores()
+    print("Dois jogadores conectados: a partida vai começar")
+    jogarRodada(1)
 
 if __name__ == "__main__":
     servidor = iniciarServidor()
+    threading.Thread(target=gerenciarPartida, daemon=True).start()
     aceitar(servidor)
