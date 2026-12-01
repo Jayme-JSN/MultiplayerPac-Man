@@ -11,7 +11,7 @@ ARQUIVO_MAPA = "mapaExemplo.txt"
 TICKS_POR_SEGUNDO = 20
 TICKS_POR_PASSO_PACMAN = 4
 TICKS_POR_PASSO_FANTASMA = 4
-DURACAO_RODADA = 6
+DURACAO_RODADA = 90
 CONTAGEM_REGRESSIVA = 3
 PAUSA_ENTRE_RODADAS = 3
 
@@ -40,16 +40,19 @@ def lerJogador(idJogador, sock):
                 #msg = {"tipo": "mover", "dir": "UP"} converte o JSON p/ o formato chave-valor do python
             except json.JSONDecodeError:
                 continue
+            if not isinstance(msg, dict):
+                continue
             tipo = msg.get("tipo")
             with lock:
                 if tipo == "nome":
                     jogadores[idJogador]["nome"] = msg.get("nome", "")
                 elif tipo == "mover" and msg.get("dir") in regras.DIRECOES:
                     jogadores[idJogador]["dir"] = msg["dir"]
-                elif tipo == "revanche":
-                    jogadores[idJogador]["revanche"] = True
             if tipo == "mover":
-                print(f"{idJogador} mover {msg.get('dir')}")
+                if msg.get("dir") in regras.DIRECOES:
+                    print(f"{idJogador} mover {msg['dir']}")
+                else:
+                    print(f"{idJogador} mover ignorado (direção inválida): {msg.get('dir')}")
     except OSError:
         pass
     finally:
@@ -69,7 +72,7 @@ def aceitar(servidor):
             lotado = len(jogadores) >= 2
             if not lotado:
                 idJogador = "J1" if "J1" not in jogadores else "J2"
-                jogadores[idJogador] = {"sock": sock, "nome": "", "dir": None, "revanche": False}
+                jogadores[idJogador] = {"sock": sock, "nome": "", "dir": None}
         if lotado:
             enviar(sock, {"tipo": "cheio"})
             sock.close()
@@ -81,8 +84,8 @@ def aceitar(servidor):
 
 
 def iniciarServidor():
+    #cria o socket do servidor(AF_INET = IPv4, SOCK_STREAM = TCP)
     servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     servidor.bind((HOST, PORTA))
     servidor.listen()
     servidor.settimeout(1)
