@@ -2,19 +2,15 @@ import socket
 import json
 import threading
 import os
+import regras
 
 PORTA = 5000
 HOST = "0.0.0.0"
 ARQUIVO_MAPA = "mapaExemplo.txt"
-DIRECOES = ("UP", "DOWN", "LEFT", "RIGHT")
 
-def carregarMapa():
-    pasta = os.path.dirname(os.path.abspath(__file__))
-    caminho = os.path.join(pasta, ARQUIVO_MAPA)
-    with open(caminho, encoding="utf-8") as arquivo:
-        return [linha.rstrip("\r\n") for linha in arquivo if linha.strip()]
 
-MAPA = carregarMapa()
+PASTA = os.path.dirname(os.path.abspath(__file__))
+MAPA = regras.carregar_mapa(os.path.join(PASTA, ARQUIVO_MAPA))
 
 jogadores = {}
 lock = threading.Lock()
@@ -31,14 +27,15 @@ def lerJogador(idJogador, sock):
     try:
         for linha in arquivo:
             try:
-                msg = json.loads(linha)
+                msg = json.loads(linha) 
+                #msg = {"tipo": "mover", "dir": "UP"} converte o JSON p/ o formato chave-valor do python
             except json.JSONDecodeError:
                 continue
             tipo = msg.get("tipo")
             with lock:
                 if tipo == "nome":
                     jogadores[idJogador]["nome"] = msg.get("nome", "")
-                elif tipo == "mover" and msg.get("dir") in DIRECOES:
+                elif tipo == "mover" and msg.get("dir") in regras.DIRECOES:
                     jogadores[idJogador]["dir"] = msg["dir"]
                 elif tipo == "revanche":
                     jogadores[idJogador]["revanche"] = True
@@ -66,7 +63,7 @@ def aceitar(servidor):
             print(f"Conexão recusada (sala cheia): {endereco[0]}")
             continue
         print(f"{idJogador} entrou ({endereco[0]})")
-        enviar(sock, {"tipo": "bemvindo", "id": idJogador, "mapa": MAPA})
+        enviar(sock, {"tipo": "bemvindo", "id": idJogador, "mapa": list(MAPA.linhas)})
         threading.Thread(target=lerJogador, args=(idJogador, sock), daemon=True).start()
 
 
