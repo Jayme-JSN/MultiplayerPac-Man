@@ -11,7 +11,7 @@ ARQUIVO_MAPA = "mapaExemplo.txt"
 TICKS_POR_SEGUNDO = 20
 TICKS_POR_PASSO_PACMAN = 4
 TICKS_POR_PASSO_FANTASMA = 4
-DURACAO_RODADA = 90
+DURACAO_RODADA = 6
 CONTAGEM_REGRESSIVA = 3
 PAUSA_ENTRE_RODADAS = 3
 
@@ -60,7 +60,11 @@ def lerJogador(idJogador, sock):
 
 def aceitar(servidor):
     while True:
-        sock, endereco = servidor.accept()
+        try:
+            sock, endereco = servidor.accept()
+        except socket.timeout:
+            continue
+        sock.settimeout(None)
         with lock:
             lotado = len(jogadores) >= 2
             if not lotado:
@@ -81,6 +85,7 @@ def iniciarServidor():
     servidor.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     servidor.bind((HOST, PORTA))
     servidor.listen()
+    servidor.settimeout(1)
     print(f"Servidor ouvindo na porta {PORTA}")
     return servidor
 
@@ -148,23 +153,51 @@ def jogarRodada(numero):
     print(f"Rodada {numero} terminou: {resultado.motivo}, vencedor: {vencedor}")
     return vencedor
 
-def gerenciarPartida():
-    esperarJogadores()
-    print("Dois jogadores conectados: a partida vai começar")
+def encerrarPorDesconexao(numero, vencedores):
+    with lock:
+        quemFicou = list(jogadores.keys())
+    if not quemFicou:
+        print("Os dois jogadores saíram: partida encerrada")
+        return
+    vencedor = quemFicou[0]
+    enviarATodos({"tipo": "fim_rodada", "rodada": numero,
+                  "motivo": "desconexao", "vencedor_rodada": vencedor})
+    _, vitorias = regras.vencedor_da_partida(vencedores + [vencedor])
+    enviarATodos({"tipo": "fim", "vencedor": vencedor, "vitorias": vitorias})
+    print(f"{vencedor} venceu a partida: o outro jogador saiu")
 
+def jogarPartida():
     vencedores = []
     for numero in (1, 2):
         if numero == 2:
             time.sleep(PAUSA_ENTRE_RODADAS)
         vencedor = jogarRodada(numero)
         if vencedor is None:
-            print("Partida interrompida: um jogador saiu")
+            encerrarPorDesconexao(numero, vencedores)
             return
         vencedores.append(vencedor)
 
     vencedorPartida, vitorias = regras.vencedor_da_partida(vencedores)
     enviarATodos({"tipo": "fim", "vencedor": vencedorPartida, "vitorias": vitorias})
     print(f"Fim da partida: vencedor {vencedorPartida}, vitórias {vitorias}")
+
+
+def esperarSalaVazia():
+    while True:
+        with lock:
+            vazia = len(jogadores) == 0
+        if vazia:
+            return
+        time.sleep(0.1)
+
+def gerenciarPartida():
+    while True:
+        esperarJogadores()
+        print("Dois jogadores conectados: a partida vai começar")
+        jogarPartida()
+        print("Esperando os jogadores saírem da sala")
+        esperarSalaVazia()
+        print("Sala vazia: esperando novos jogadores")
 
 if __name__ == "__main__":
     servidor = iniciarServidor()
