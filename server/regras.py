@@ -146,6 +146,14 @@ def pedir_direcao(p, direcao):
     return replace(p, prox=direcao)
 
 
+def aplicar_pedidos(estado, dir_pacman, dir_fantasma):
+    """registra o pedido de direção de cada personagem (None=nenhum pedido)
+    e devolve o novo estado"""
+    return replace(estado,
+                   pacman=pedir_direcao(estado.pacman, dir_pacman),
+                   fantasma=pedir_direcao(estado.fantasma, dir_fantasma))
+
+
 def mover(p, mapa):
     """Um passo de um personagem (chamar só nos ticks em que ele anda).
 

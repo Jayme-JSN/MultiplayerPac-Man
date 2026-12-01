@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 
 import pytest
 from regras import (
-    carregar_mapa, mapa_de_linhas, validar_mapa, novo_estado, pedir_direcao, mover,
+    carregar_mapa, mapa_de_linhas, validar_mapa, novo_estado, pedir_direcao, aplicar_pedidos, mover,
     processar_tick, houve_captura, Personagem, Estado, papeis_da_rodada,
     vencedor_da_rodada, vencedor_da_partida, estado_para_mensagem, Resultado,
 )
@@ -111,6 +111,12 @@ def test_novo_pedido_substitui_o_guardado():
 def test_direcao_invalida_ignorada():
     p = pedir_direcao(Personagem(1, 1), "CIMA")
     assert p.prox is None
+
+def test_aplicar_pedidos_registra_so_os_pedidos_validos():
+    m = mapa_de_linhas(MAPA_EXEMPLO.splitlines())
+    e = aplicar_pedidos(novo_estado(m), "DOWN", None)
+    assert e.pacman.prox == "DOWN"
+    assert e.fantasma.prox is None
 
 
 # ---------------- captura ----------------
