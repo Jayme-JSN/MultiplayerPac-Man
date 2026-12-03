@@ -35,7 +35,7 @@ def roda(estado, m, ticks, **kw):
     return estado
 
 
-# ---------------- mapa ----------------
+# Mapa
 def test_carrega_mapa_exemplo(tmp_path):
     arq = tmp_path / "mapa.txt"
     arq.write_text(MAPA_EXEMPLO)
@@ -49,11 +49,11 @@ def test_carrega_mapa_exemplo(tmp_path):
 
 
 def test_validar_mapa_acusa_problemas():
-    m = mapa("#####", "#P.F ", "#####")          # contorno aberto à direita
+    m = mapa("#####", "#P.F ", "#####")  # borda aberta à direita
     assert validar_mapa(m)
 
 
-# ---------------- movimento ----------------
+# Movimento
 def test_parede_bloqueia_movimento():
     m = mapa("####", "#PF#", "####")
     p = Personagem(1, 1, dir="LEFT", movendo=True)
@@ -67,9 +67,9 @@ def test_anda_ate_bater_na_parede():
     p = pedir_direcao(Personagem(1, 1), "RIGHT")
     p = mover(p, m)
     assert (p.x, p.y) == (2, 1)
-    p = mover(p, m)                     # continua sozinho, sem novo pedido
+    p = mover(p, m)  # mantém o movimento sem precisar de novo pedido
     assert (p.x, p.y) == (3, 1)
-    p = mover(p, m)                     # parede: para
+    p = mover(p, m)  # para ao encontrar a parede
     assert (p.x, p.y) == (3, 1) and not p.movendo
 
 
@@ -82,8 +82,8 @@ def test_nao_anda_sem_pedido():
 def test_curva_antecipada():
     m = mapa("#####", "#P..#", "##.##", "##.F#", "#####")
     p = pedir_direcao(Personagem(1, 1), "RIGHT")
-    p = mover(p, m)                              # (2,1)
-    p = pedir_direcao(p, "DOWN")                 # (2,2) livre: vira no próximo passo
+    p = mover(p, m)
+    p = pedir_direcao(p, "DOWN")
     p = mover(p, m)
     assert (p.x, p.y) == (2, 2) and p.dir == "DOWN"
 
@@ -91,14 +91,14 @@ def test_curva_antecipada():
 def test_curva_antecipada_espera_ficar_livre():
     m = mapa("######", "#P...#", "#.##.#", "#F...#", "######")
     p = pedir_direcao(Personagem(1, 1), "RIGHT")
-    p = mover(p, m)                              # (2,1)
-    p = pedir_direcao(p, "DOWN")                 # (2,2) é parede: guarda
+    p = mover(p, m)
+    p = pedir_direcao(p, "DOWN")  # ainda bloqueado em (2, 2)
     assert p.prox == "DOWN"
-    p = mover(p, m)                              # segue RIGHT -> (3,1)
+    p = mover(p, m)
     assert (p.x, p.y) == (3, 1) and p.dir == "RIGHT" and p.prox == "DOWN"
-    p = mover(p, m)                              # (3,2) parede ainda -> (4,1)
+    p = mover(p, m)
     assert (p.x, p.y) == (4, 1)
-    p = mover(p, m)                              # (4,2) livre -> vira sozinho
+    p = mover(p, m)  # agora (4, 2) abriu, então vira sozinho
     assert (p.x, p.y) == (4, 2) and p.dir == "DOWN" and p.prox is None
 
 
@@ -112,6 +112,7 @@ def test_direcao_invalida_ignorada():
     p = pedir_direcao(Personagem(1, 1), "CIMA")
     assert p.prox is None
 
+
 def test_aplicar_pedidos_registra_so_os_pedidos_validos():
     m = mapa_de_linhas(MAPA_EXEMPLO.splitlines())
     e = aplicar_pedidos(novo_estado(m), "DOWN", None)
@@ -119,13 +120,13 @@ def test_aplicar_pedidos_registra_so_os_pedidos_validos():
     assert e.fantasma.prox is None
 
 
-# ---------------- captura ----------------
+# Captura
 def test_captura_na_mesma_casa():
     m = mapa("#######", "#P.. F#", "#######")
     e = novo_estado(m)
     e = Estado(Personagem(2, 1, "RIGHT", None, True),
                Personagem(4, 1, "LEFT", None, True), frozenset({(3, 1)}), tick=3)
-    e = processar_tick(e, m)                     # tick 4: os dois andam e chegam em (3,1)
+    e = processar_tick(e, m)
     assert e.resultado == Resultado("capturado", "fantasma")
 
 
@@ -133,7 +134,7 @@ def test_captura_passando_um_pelo_outro():
     m = mapa("######", "#P  F#", "######")
     e = Estado(Personagem(2, 1, "RIGHT", None, True),
                Personagem(3, 1, "LEFT", None, True), frozenset({(1, 1)}), tick=3)
-    e = processar_tick(e, m)                     # trocam de casa
+    e = processar_tick(e, m)
     assert (e.pacman.x, e.fantasma.x) == (3, 2)
     assert e.resultado == Resultado("capturado", "fantasma")
 
@@ -144,7 +145,7 @@ def test_houve_captura_sem_contato():
     assert not houve_captura(a, b, Personagem(2, 1), Personagem(4, 1))
 
 
-# ---------------- pastilhas ----------------
+# Pastilhas
 def test_pacman_come_pastilha_e_ela_some():
     m = mapa("#######", "#P..  #", "#    F#", "#######")
     e = novo_estado(m)
@@ -164,7 +165,7 @@ def test_fantasma_pisa_na_pastilha_e_ela_continua():
     assert e.pastilhas == pastilhas
 
 
-# ---------------- fim de rodada ----------------
+# Fim de rodada
 def test_rodada_termina_na_ultima_pastilha():
     m = mapa("#####", "#P.F#", "#####")
     e = Estado(pedir_direcao(Personagem(1, 1), "RIGHT"),
@@ -209,7 +210,7 @@ def test_passo_diferente_para_o_fantasma():
     assert e.fantasma.x == 8
 
 
-# ---------------- papéis e partida ----------------
+# Papéis e partida
 def test_troca_de_papeis():
     assert papeis_da_rodada(1) == {"pacman": "J1", "fantasma": "J2"}
     assert papeis_da_rodada(2) == {"pacman": "J2", "fantasma": "J1"}

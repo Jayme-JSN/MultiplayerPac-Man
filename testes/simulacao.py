@@ -1,18 +1,9 @@
-"""Simulação offline para balancear o jogo (Pessoa 3).
+"""Simulação offline com bots para testar e balancear a velocidade dos personagens.
 
-Roda várias rodadas SEM rede e SEM tela, usando só server/regras.py:
-  - Fantasma bot: persegue o Pac-Man pelo caminho mais curto (busca em largura).
-  - Pac-Man bot: come a pastilha mais próxima e foge quando o Fantasma está perto.
-
-Uso (na raiz do projeto):
+Exemplos de uso:
     python testes/simulacao.py
     python testes/simulacao.py --mapa server/mapaExemplo.txt --jogos 300
     python testes/simulacao.py --passos-fantasma 4 3 --passo-pacman 4 --alerta 4
-
-Interpretação: um jogo equilibrado deixa os dois lados ganharem com frequência.
-Se o Fantasma quase nunca vence, deixe-o mais rápido (passo 3) ou reduza as
-pastilhas. Se o Pac-Man quase nunca vence, faça o contrário. Lembre que os bots
-são só uma aproximação: humanos jogam diferente, então confirme jogando de verdade.
 """
 import argparse
 import os
@@ -44,7 +35,7 @@ DURACAO = 90
 
 
 def distancias(mapa, origem):
-    """Busca em largura: dicionário {casa: distância em passos} a partir de origem."""
+    """Calcula a menor distância (em passos) da origem até cada casa livre."""
     dist = {origem: 0}
     fila = deque([origem])
     while fila:
@@ -58,27 +49,26 @@ def distancias(mapa, origem):
 
 
 def vizinhos(mapa, pos):
-    """[(direção, casa)] das casas livres ao redor de pos."""
     return [(d, (pos[0] + dx, pos[1] + dy)) for d, (dx, dy) in DIRECOES.items()
             if mapa.livre(pos[0] + dx, pos[1] + dy)]
 
 
 def decide_fantasma(estado, mapa):
-    """Anda para o vizinho mais perto do Pac-Man."""
+    """Vai para o vizinho mais próximo do Pac-Man."""
     dist = distancias(mapa, (estado.pacman.x, estado.pacman.y))
     opcoes = vizinhos(mapa, (estado.fantasma.x, estado.fantasma.y))
     return min(opcoes, key=lambda o: dist.get(o[1], 10**6))[0]
 
 
 def decide_pacman(estado, mapa, alerta, rng):
-    """Foge se o Fantasma está a `alerta` passos ou menos; senão vai à pastilha mais perto."""
+    """Foge se o Fantasma entrar no raio de alerta; caso contrário, busca a pastilha mais perto."""
     dist_fan = distancias(mapa, (estado.fantasma.x, estado.fantasma.y))
     opcoes = vizinhos(mapa, (estado.pacman.x, estado.pacman.y))
-    rng.shuffle(opcoes)                              # desempate aleatório
+    rng.shuffle(opcoes)  # evita viés em caso de empate
     perigo = [o for o in opcoes if dist_fan.get(o[1], 99) <= alerta]
-    if perigo:                                       # modo fuga: maximiza distância
+    if perigo:
         return max(opcoes, key=lambda o: dist_fan.get(o[1], 99))[0]
-    melhor, melhor_d = opcoes[0][0], 10**6           # modo comer
+    melhor, melhor_d = opcoes[0][0], 10**6
     for d, casa in opcoes:
         dist = distancias(mapa, casa)
         alvo = min((dist[p] for p in estado.pastilhas if p in dist), default=10**6)
@@ -91,7 +81,7 @@ def joga_rodada(mapa, passo_pacman, passo_fantasma, alerta, rng):
     estado = novo_estado(mapa)
     limite = TPS * DURACAO
     while estado.resultado is None:
-        # decide só antes dos ticks em que alguém anda (economiza cálculo)
+        # só recalcula a rota nos ticks em que o personagem realmente vai andar
         t = estado.tick + 1
         pac, fan = estado.pacman, estado.fantasma
         if t % passo_pacman == 0:
@@ -116,11 +106,11 @@ def experimento(mapa, jogos, passo_pacman, passo_fantasma, alerta, semente):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mapa", help="caminho do mapa .txt (padrão: mapa de exemplo da spec)")
+    ap.add_argument("--mapa", help="caminho do mapa .txt (padrão: mapa de exemplo)")
     ap.add_argument("--jogos", type=int, default=200, help="rodadas por configuração")
     ap.add_argument("--passo-pacman", type=int, default=4)
     ap.add_argument("--passos-fantasma", type=int, nargs="+", default=[4, 3])
-    ap.add_argument("--alerta", type=int, default=4, help="distância em que o Pac-Man bot foge")
+    ap.add_argument("--alerta", type=int, default=4, help="distância em que o Pac-Man foge")
     ap.add_argument("--semente", type=int, default=1)
     a = ap.parse_args()
 
