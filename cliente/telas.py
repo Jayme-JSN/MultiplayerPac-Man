@@ -15,7 +15,6 @@ VERDE = (80, 220, 120)
 
 
 def criar_fontes():
-    # Para o visual pixel art, troque None por "assets/PressStart2P.ttf"
     return {
         "g": pygame.font.Font(None, 72),
         "m": pygame.font.Font(None, 40),
@@ -39,7 +38,6 @@ def nome_papel(papeis, meu_id):
 
 
 def estado_inicial(mapa):
-    """Estado de exemplo para mostrar o mapa na contagem (antes do 1º 'estado')."""
     pac = fan = (1, 1)
     pastilhas = []
     for y, linha in enumerate(mapa):
@@ -59,8 +57,6 @@ def estado_inicial(mapa):
 
 
 def estado_completo(ctx, estado):
-    """Junta o 'estado' do servidor com dados que o cliente já conhece.
-    (O protocolo não muda: são só chaves extras montadas localmente.)"""
     rod = ctx.get("rodada_msg") or {}
     e = dict(estado)
     e["mapa"] = ctx["mapa"]
@@ -74,7 +70,6 @@ _fonte_jogo = None
 
 
 def desenhar_jogo_provisorio(tela, estado, meu_id):
-    """Quadrados coloridos até a Pessoa 4 entregar desenhar_jogo()."""
     global _fonte_jogo
     if _fonte_jogo is None:
         _fonte_jogo = pygame.font.Font(None, 26)
@@ -111,10 +106,9 @@ def desenhar_jogo_provisorio(tela, estado, meu_id):
 
 
 def _desenhar_mapa_com_estado(tela, ctx, estado):
-    """Usa o desenhar_jogo da Pessoa 4 se existir; senão, o provisório."""
     completo = estado_completo(ctx, estado)
     try:
-        from desenho import desenhar_jogo  # Pessoa 4
+        from desenho import desenhar_jogo
     except ImportError:
         desenhar_jogo = desenhar_jogo_provisorio
     desenhar_jogo(tela, completo, ctx["meu_id"])
